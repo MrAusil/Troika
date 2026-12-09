@@ -1,79 +1,119 @@
 # TROIKA
 
-Custom high-performance HTTP load balancer. The repository includes a TypeScript reverse proxy with configurable routing, active health checks, circuit breaking, Prometheus metrics, authenticated runtime controls, an SSE telemetry endpoint, and real backend simulators. The React dashboard and persistent benchmark platform remain unimplemented.
+TROIKA is a custom HTTP load balancer prototype built with Node.js and TypeScript. It streams requests to configured HTTP backends, applies five routing algorithms, monitors health, opens per-backend circuit breakers, and exposes Prometheus-compatible metrics and live SSE telemetry.
 
-The original project objective is retained: distribute real HTTP requests across backend instances, identify and avoid unhealthy instances, recover them automatically, and expose useful operational measurements. This implementation uses Node.js native HTTP APIs, strict TypeScript, Vitest, Docker Compose, and Prometheus text format.
+The repository contains the load-balancer engine, three-backend simulator, authenticated runtime controls, and an HTTP benchmark client. It does **not** include a React dashboard, Prometheus/Grafana servers, persistent benchmark history, or production deployment configuration.
+
+## Verified capabilities
+
+- Native HTTP streaming reverse proxy with request limits, timeout handling, request IDs, and backend response identity headers.
+- Round Robin, Weighted Round Robin, Least Connections, Random, and IP Hash routing.
+- Active health checks, unhealthy removal, automatic recovery, and per-backend circuit breakers.
+- Runtime algorithm switching and configured-backend enable/disable and weight updates behind a shared bearer token.
+- Public current-state snapshot and one-way SSE telemetry, plus Prometheus text output at `/metrics`.
+- Three independent backend simulator processes and a CLI load benchmark.
+
+The local verification results and limitations are in [docs/RELEASE-AUDIT.md](docs/RELEASE-AUDIT.md), [docs/FINAL-TEST-REPORT.md](docs/FINAL-TEST-REPORT.md), and [docs/FINAL-BENCHMARK-REPORT.md](docs/FINAL-BENCHMARK-REPORT.md).
 
 ## Requirements
 
-- Node.js 22 or newer (20+ supported by source)
-- npm
-- Docker Engine and Docker Compose for the container deployment
+- Node.js 20 or newer and npm
+- Docker Desktop and Docker Compose only for the container workflow
 
-## Local development
+Install the locked dependencies:
 
-```sh
-npm install
-npm run dev
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd test
 ```
 
-In another terminal, start three backend simulators:
+## Run locally on PowerShell
 
-```sh
-BACKEND_ID=backend-1 PORT=3001 npm run start:backends
-BACKEND_ID=backend-2 PORT=3002 npm run start:backends
-BACKEND_ID=backend-3 PORT=3003 npm run start:backends
+Open three PowerShell terminals and start one simulator in each:
+
+```powershell
+$env:BACKEND_ID = 'backend-1'; $env:PORT = '3001'; npm.cmd run start:backends
 ```
 
-On PowerShell, use `$env:BACKEND_ID='backend-1'; $env:PORT='3001'; npm.cmd run start:backends` in each terminal. The default config points to ports 3001–3003.
-
-## Docker Compose
-
-```sh
-docker compose up --build
+```powershell
+$env:BACKEND_ID = 'backend-2'; $env:PORT = '3002'; npm.cmd run start:backends
 ```
 
-The proxy is published on port 8080, and three backend services communicate over the Compose network. The proxy starts before backends are ready and discovers them through repeated health checks. Use `docker compose down` to stop the stack.
-
-## Configuration
-
-Edit [config/troika.config.json](config/troika.config.json). It defines backends, health-check thresholds, proxy limits, circuit-breaker policy, trusted proxies, and the routing algorithm. `PORT`, `HOST`, `ALGORITHM`, `LOG_LEVEL`, `CONFIG_PATH`, and `BACKENDS` can override service settings. `BACKENDS` is a comma-separated list of HTTP origins. Supported algorithms are `round-robin`, `weighted-round-robin`, `least-connections`, `random`, and `ip-hash`.
-
-The proxy accepts HTTP and does not terminate TLS. Configure TLS at an upstream ingress or reverse proxy. Set `ADMIN_TOKEN` to a randomly generated value of at least 24 characters to enable `/admin/*`; admin operations return 503 when it is unset. The token is a shared credential, not a user/role system. Telemetry and health endpoints remain unauthenticated and should stay on a trusted network.
-
-## Endpoints
-
-- `/healthz`, `/readyz`: process liveness/readiness
-- `/admin/backends`: backend state and circuit state (bearer-token protected)
-- `/admin/algorithm`: POST `{ "algorithm": "least-connections" }` to switch algorithms at runtime (protected)
-- `/admin/backends/:id`: PATCH `{ "enabled": false }` or `{ "weight": 2 }` for a configured backend (protected)
-- `/admin/events`: up to 250 in-memory operational events (protected)
-- `/api/snapshot`, `/api/stream`: live snapshots and one-second SSE telemetry
-- `/metrics`: Prometheus text exposition
-- Other paths/methods: proxied to a selected healthy backend
-- Simulator routes: `/health`, `/api/info`, `/api/slow?ms=500`, `/api/data`, `/api/failure?fail=true`
-
-## Tests and build
-
-```sh
-npm test
-npm run build
+```powershell
+$env:BACKEND_ID = 'backend-3'; $env:PORT = '3003'; npm.cmd run start:backends
 ```
+
+In a fourth terminal, start TROIKA with a temporary administrative credential:
+
+```powershell
+$env:HOST = '127.0.0.1'
+$env:PORT = '8080'
+$env:BACKENDS = 'http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003'
+$env:ADMIN_TOKEN = (1..2 | ForEach-Object { [guid]::NewGuid().ToString('N') }) -join ''
+npm.cmd start
+```
+
+Use `Ctrl+C` in each terminal to stop the service. `BACKENDS` creates IDs `backend-1`, `backend-2`, and `backend-3`; use those IDs with runtime controls. Keep the bearer token in the server environment and do not put it in a URL or commit it.
+
+## API
+
+Base URL in the local workflow: `http://127.0.0.1:8080`.
+
+| Endpoint | Authentication | Purpose |
+| --- | --- | --- |
+| `GET /healthz` | None | Process liveness |
+| `GET /readyz` | None | Ready only when at least one healthy backend circuit is available |
+| `GET /api/snapshot` | None | Live counters, algorithm, and sanitized backend state |
+| `GET /api/stream` | None | SSE snapshots and bounded operational events |
+| `GET /metrics` | None | Prometheus text exposition |
+| `GET /admin/backends` | Bearer token | Backend details including configured addresses |
+| `GET /admin/events` | Bearer token | Up to 250 recent in-memory events |
+| `POST /admin/algorithm` | Bearer token | Select one of the five known algorithms |
+| `PATCH /admin/backends/:id` | Bearer token | Change configured backend `enabled` and/or positive `weight` |
+
+Example PowerShell calls:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8080/api/snapshot
+Invoke-RestMethod http://127.0.0.1:8080/metrics
+$headers = @{ Authorization = "Bearer $env:ADMIN_TOKEN" }
+Invoke-RestMethod http://127.0.0.1:8080/admin/algorithm -Method Post -Headers $headers -ContentType 'application/json' -Body '{"algorithm":"weighted-round-robin"}'
+```
+
+Admin actions and event history are in memory and reset on restart. The shared token is not a user/role system. Health, telemetry, and metrics are unauthenticated; keep the listener on a trusted network or put it behind a secured TLS ingress.
 
 ## Benchmark
 
-Run the service and simulators, then:
+Against a running local instance:
 
-```sh
-npm run benchmark -- --url=http://localhost:8080/api/info --duration=10 --concurrency=20
+```powershell
+npm.cmd run benchmark -- --url=http://127.0.0.1:8080/api/info --duration=15 --concurrency=10
 ```
 
-The command prints observed totals, success/failure count, throughput, error rate, and p50/p90/p99 latency. No benchmark result is claimed until measured on a specified environment.
+The client reports successful/failed requests, throughput, response-header backend distribution, and min/average/p50/p75/p90/p95/p99/max latency. Results print to stdout; there is no persisted benchmark job service. The repeatable local test matrix and limitations are in [docs/FINAL-BENCHMARK-REPORT.md](docs/FINAL-BENCHMARK-REPORT.md).
 
-The initial measured baseline is recorded in [docs/BENCHMARKS.md](docs/BENCHMARKS.md), including host details and the conditions used. Benchmark output is currently stdout-only; there is no persistent history or cancellable job service.
+## Docker Compose
 
-## Design docs
+```powershell
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+docker compose logs
+docker compose down
+```
 
-See [Architecture](docs/ARCHITECTURE.md), [Algorithms](docs/ALGORITHMS.md), [Health Monitoring](docs/HEALTH-MONITORING.md), [API](docs/API.md), and [Development](docs/DEVELOPMENT.md).
+The Docker CLI and Compose file are present. In the audit environment the Docker Desktop service was stopped and the Engine pipe unavailable, so a container build/run is **not verified**. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the exact host blocker and startup steps.
 
-Phase 2 integration status and follow-up documentation: [Architecture](docs/PHASE-2-ARCHITECTURE.md), [API contract](docs/PHASE-2-API-CONTRACT.md), [Dashboard](docs/DASHBOARD.md), [Prometheus](docs/PROMETHEUS.md), [Benchmarking](docs/BENCHMARKING.md), [Failure simulation](docs/FAILURE-SIMULATION.md), [Security](docs/SECURITY.md), [Deployment](docs/DEPLOYMENT.md), and [Testing](docs/TESTING.md).
+## Configuration and limitations
+
+Edit `config/troika.config.json` or use `PORT`, `HOST`, `ALGORITHM`, `LOG_LEVEL`, `CONFIG_PATH`, and comma-separated `BACKENDS` environment overrides. `ADMIN_TOKEN` enables admin routes only when it is at least 24 characters. Backend targets must be configured HTTP origins; the application does not terminate TLS.
+
+The current project has no browser UI, Prometheus server, Grafana dashboards, persistence, authentication identities/roles, or Playwright tests. Counters and event history are process-local. Do not describe it as production-ready.
+
+## Project documentation
+
+- [Architecture](docs/ARCHITECTURE.md) · [HTTP API](docs/API.md) · [Algorithms](docs/ALGORITHMS.md) · [Health monitoring](docs/HEALTH-MONITORING.md)
+- [Release audit](docs/RELEASE-AUDIT.md) · [Routing verification](docs/ROUTING-VERIFICATION.md) · [Fault tolerance](docs/FAULT-TOLERANCE-REPORT.md) · [Circuit breaker verification](docs/CIRCUIT-BREAKER-VERIFICATION.md)
+- [Security verification](docs/SECURITY-VERIFICATION.md) · [Telemetry verification](docs/TELEMETRY-VERIFICATION.md) · [Final tests](docs/FINAL-TEST-REPORT.md) · [Benchmark report](docs/FINAL-BENCHMARK-REPORT.md)
+- [Demonstration guide](docs/DEMO-GUIDE.md) · [Release draft](docs/LINKEDIN-RELEASE-DRAFT.md)

@@ -7,4 +7,4 @@ npm run build
 npm test
 ```
 
-Current tests cover strategy selection, registry accounting/draining, breaker transitions, config/metrics, HTTP proxying, health failover/recovery, and authenticated runtime algorithm control. There are no React component tests or Playwright end-to-end tests because the dashboard is not implemented.
+Current suite: 17 tests across four Vitest files. Coverage includes strategy selection, registry accounting/draining, breaker transitions/probe release, config/metrics, HTTP proxying, health failover/recovery, authenticated runtime controls, and telemetry privacy. There are no React component tests or Playwright end-to-end tests because the dashboard is not implemented.

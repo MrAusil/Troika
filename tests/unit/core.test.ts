@@ -31,6 +31,7 @@ describe('routing strategies', () => {
     const list = healthyRegistry().getHealthy();
     expect(new RandomStrategy(() => 0.99).selectBackend(list)?.id).toBe('b2');
     const hash = new IpHashStrategy();
+    expect(hash.selectBackend(list, { clientIp: '203.0.113.10' })?.id).toBe(hash.selectBackend(list, { clientIp: '203.0.113.10' })?.id);
     expect(hash.selectBackend(list, { clientIp: '2001:db8::1' })?.id).toBe(hash.selectBackend(list, { clientIp: '2001:db8::1' })?.id);
   });
 });
@@ -47,8 +48,9 @@ describe('registry, circuit, config and metrics', () => {
   });
   it('opens after failures and permits a single half-open probe', () => {
     let now = 0; const breaker = new CircuitBreaker(2, 50, () => now);
-    breaker.recordFailure('b'); breaker.recordFailure('b'); expect(breaker.state('b')).toBe('OPEN');
+    breaker.recordFailure('b'); breaker.recordFailure('b'); expect(breaker.state('b')).toBe('OPEN'); expect(breaker.isAvailable('b')).toBe(false);
     now = 51; expect(breaker.canRequest('b')).toBe(true); expect(breaker.canRequest('b')).toBe(false);
+    expect(breaker.isAvailable('b')).toBe(false);
     breaker.recordSuccess('b'); expect(breaker.state('b')).toBe('CLOSED');
   });
   it('validates required backend config and exports measured metrics', () => {

@@ -2,7 +2,7 @@
 
 ## Inspection findings
 
-The repository contains a strict TypeScript Node.js proxy, five routing strategies, active health checks, per-backend circuit breakers, Prometheus text exposition, a simulator, a short benchmark script, and Vitest unit/integration/fault-tolerance suites. Algorithm selection is startup-only because `ProxyEngine` captures a strategy. `/readyz` currently always returns 200; `/admin/backends` is unauthenticated and read-only. Metrics are process-local counters and histograms. Compose has three simulators and one proxy.
+The repository contains a strict TypeScript Node.js proxy, five routing strategies, active health checks, per-backend circuit breakers, Prometheus text exposition, a simulator, a benchmark script, and Vitest unit/integration/fault-tolerance suites. Runtime algorithm selection and authenticated backend weight/enabled controls are implemented. `/readyz` checks backend health and circuit availability. Metrics, telemetry events, and controls are process-local. Compose has three simulators and one proxy; Docker Engine was unavailable during this audit.
 
 ## Work order
 

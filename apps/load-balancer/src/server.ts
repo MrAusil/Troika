@@ -39,7 +39,7 @@ export async function createLoadBalancer() {
     for (const client of clients) if (!client.write(`event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`)) { clients.delete(client); client.end(); }
   };
   const streamTimer = setInterval(publish, 1000); streamTimer.unref();
-  const server = createServer((req, res) => { void route(req, res, { config, proxy, registry, circuit, metrics, getAlgorithm: () => algorithm, setAlgorithm: (name) => { algorithm = name; proxy.setStrategy(createStrategies()[name]); addEvent('algorithm_changed', `Routing algorithm changed to ${name}`, { algorithm: name }); }, events, clients, addEvent }); });
+  const server = createServer((req, res) => { void route(req, res, { proxy, registry, circuit, metrics, getAlgorithm: () => algorithm, setAlgorithm: (name) => { algorithm = name; proxy.setStrategy(createStrategies()[name]); addEvent('algorithm_changed', `Routing algorithm changed to ${name}`, { algorithm: name }); }, events, clients, addEvent }); });
   server.requestTimeout = config.proxy.timeoutMs + 1000;
   server.headersTimeout = Math.max(server.requestTimeout + 1000, 15_000);
   const close = async (): Promise<void> => {
@@ -50,7 +50,7 @@ export async function createLoadBalancer() {
 }
 
 interface RouteContext {
-  config: Awaited<ReturnType<typeof loadConfig>>; proxy: ProxyEngine; registry: BackendRegistry;
+  proxy: ProxyEngine; registry: BackendRegistry;
   circuit: CircuitBreaker; metrics: MetricsCollector; getAlgorithm: () => import('./types.js').AlgorithmName;
   setAlgorithm: (name: import('./types.js').AlgorithmName) => void;
   events: Array<{ id: string; time: string; type: string; message: string; details?: Record<string, unknown> }>;
@@ -59,9 +59,12 @@ interface RouteContext {
 
 async function route(req: IncomingMessage, res: ServerResponse, ctx: RouteContext): Promise<void> {
   const path = req.url?.split('?')[0];
-  const backends = (): object[] => ctx.registry.list().map((b) => ({ ...b, responseTimesMs: undefined, circuit: ctx.circuit.state(b.id) }));
+  const backends = (includeAddress = false): object[] => ctx.registry.list().map((backend) => {
+    const { id, name, url, host, port, weight, enabled, status, activeConnections, totalRequests, failedRequests, lastSuccessfulHealthCheck, lastFailedHealthCheck } = backend;
+    return { id, name, ...(includeAddress ? { url, host, port } : {}), weight, enabled, status, activeConnections, totalRequests, failedRequests, lastSuccessfulHealthCheck, lastFailedHealthCheck, circuit: ctx.circuit.state(id) };
+  });
   if (path === '/healthz') { json(res, 200, { status: 'ok' }); return; }
-  if (path === '/readyz') { const ready = ctx.registry.getHealthy().length > 0; json(res, ready ? 200 : 503, { status: ready ? 'ready' : 'not_ready', healthyBackends: ctx.registry.getHealthy().length }); return; }
+  if (path === '/readyz') { const healthy = ctx.registry.getHealthy(); const available = healthy.filter((backend) => ctx.circuit.isAvailable(backend.id)); const ready = available.length > 0; json(res, ready ? 200 : 503, { status: ready ? 'ready' : 'not_ready', healthyBackends: healthy.length, availableBackends: available.length }); return; }
   if (path === '/metrics') {
     const states = new Map(ctx.registry.list().map((b) => [b.id, ctx.circuit.state(b.id)]));
     res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8' }).end(ctx.metrics.exposition(ctx.registry.list(), states)); return;
@@ -75,7 +78,7 @@ async function route(req: IncomingMessage, res: ServerResponse, ctx: RouteContex
   }
   if (path?.startsWith('/admin/')) {
     if (!authorized(req, process.env.ADMIN_TOKEN)) { json(res, process.env.ADMIN_TOKEN ? 401 : 503, { error: process.env.ADMIN_TOKEN ? 'unauthorized' : 'admin_controls_disabled' }); return; }
-    if (path === '/admin/backends' && req.method === 'GET') { json(res, 200, { algorithm: ctx.getAlgorithm(), backends: backends() }); return; }
+    if (path === '/admin/backends' && req.method === 'GET') { json(res, 200, { algorithm: ctx.getAlgorithm(), backends: backends(true) }); return; }
     if (path === '/admin/events' && req.method === 'GET') { json(res, 200, { events: ctx.events }); return; }
     if (path === '/admin/algorithm' && req.method === 'POST') {
       const body = await readJson(req, res); if (!body) return;
@@ -90,7 +93,7 @@ async function route(req: IncomingMessage, res: ServerResponse, ctx: RouteContex
       if (Object.keys(body).some((key) => !['enabled', 'weight'].includes(key)) || (body.enabled !== undefined && typeof body.enabled !== 'boolean') || (body.weight !== undefined && (typeof body.weight !== 'number' || !Number.isFinite(body.weight) || body.weight <= 0))) { json(res, 400, { error: 'invalid_backend_update' }); return; }
       const updated = ctx.registry.update(current.id, { ...(body.enabled === undefined ? {} : { enabled: body.enabled }), ...(body.weight === undefined ? {} : { weight: body.weight }) });
       ctx.addEvent('backend_updated', `Backend ${updated.id} updated`, { backendId: updated.id, enabled: updated.enabled, weight: updated.weight });
-      json(res, 200, { backend: { ...updated, responseTimesMs: undefined, circuit: ctx.circuit.state(updated.id) } }); return;
+      json(res, 200, { backend: backends(true).find((backend) => (backend as { id: string }).id === updated.id) }); return;
     }
     json(res, 404, { error: 'not_found' }); return;
   }

@@ -15,14 +15,14 @@ TROIKA runs one Node.js HTTP server. Its route handler serves health and metrics
 
 ## Request lifecycle
 
-1. The server handles `/healthz`, `/readyz`, `/admin/backends`, and `/metrics` locally.
+1. The server handles health, readiness, telemetry, metrics, and authenticated `/admin/*` routes locally.
 2. Proxy requests receive a generated request ID and are checked for origin-form target and configured body size.
 3. The caller IP is taken from the socket. `X-Forwarded-For` is considered only when the immediate peer matches an explicitly trusted proxy.
 4. Healthy backends with an eligible circuit are passed to the routing strategy.
 5. The registry increments the active count before the upstream request starts. The incoming stream pipes to `http.request`; the response stream pipes to the client.
 6. Completion, upstream errors, timeouts, or client disconnects close accounting exactly once.
 
-Backends are static configuration in Phase 1; there is no public dynamic registration endpoint. The administrative endpoint is read-only.
+Backends are statically configured; no dynamic registration endpoint accepts arbitrary targets. Authenticated controls can change a configured backend's enabled state and weight, or change among known routing algorithms. Updates are in memory and reset on restart. Public snapshots/SSE omit backend addresses; protected admin snapshots include them.
 
 ## Docker topology
 

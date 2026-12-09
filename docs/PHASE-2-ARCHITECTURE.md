@@ -2,14 +2,14 @@
 
 ## Existing foundation
 
-Phase 1 is a single Node.js HTTP process. `apps/load-balancer/src/server.ts` constructs the config loader, `BackendRegistry`, five in-memory strategies, `CircuitBreaker`, `HealthMonitor`, `MetricsCollector`, and `ProxyEngine`. The proxy streams application requests directly to configured HTTP origins. `/metrics` emits Prometheus text directly from in-memory counters and backend state. There is no Prometheus query client, control API, authentication, SSE, database, or web application in the repository today.
+The service remains a single Node.js HTTP process. `apps/load-balancer/src/server.ts` constructs the config loader, `BackendRegistry`, five in-memory strategies, `CircuitBreaker`, `HealthMonitor`, `MetricsCollector`, and `ProxyEngine`. The proxy streams application requests directly to configured HTTP origins. `/metrics` emits Prometheus text directly from in-memory counters and backend state. A bearer-token control API and SSE telemetry feed are implemented. There is no Prometheus query client, database, or web application in the repository.
 
 ## Phase 2 boundaries
 
 - **Data plane:** preserve `ProxyEngine`, registry, health monitor, circuit breaker, and strategies. The HTTP request path must not perform disk or database work.
 - **Control plane:** the existing listener serves bounded administrative routes. Mutating routes require a configured bearer token and operate only on configured backends and known algorithm names.
-- **Telemetry:** live snapshots are assembled from local registry and metrics state. Prometheus remains a scrape target; a Prometheus server is needed for historical PromQL analytics.
-- **Events:** lifecycle and admin events are bounded in memory; restart clears this live stream unless a durable event store is added.
+- **Telemetry:** live snapshots are assembled from local registry and metrics state. Public snapshots/SSE omit backend addresses. Prometheus remains a scrape target; a Prometheus server is needed for historical PromQL analytics.
+- **Events:** backend health-state and admin changes are bounded to 250 records in memory; restart clears this live stream because no durable event store is present.
 - **Benchmarks:** the existing benchmark script generates real traffic against a caller-selected URL. Persistent job queue/history and cancellation are Phase 2 additions, not current capabilities.
 - **Frontend:** a separate React/Vite application can consume authenticated control APIs and the one-way telemetry stream. No frontend dependencies or application currently exist.
 - **Deployment:** Compose currently runs three backend simulators and the load balancer only. Prometheus, Grafana, dashboard, and history storage are not provisioned.

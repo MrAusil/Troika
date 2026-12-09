@@ -55,4 +55,40 @@ describe('HTTP reverse proxy', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(registry.get('slow')?.activeConnections).toBe(0);
   });
+
+  it('does not count backend 4xx responses as circuit failures', async () => {
+    const backend = createServer((_req, res) => res.writeHead(404).end('not found'));
+    const port = await listen(backend); const registry = new BackendRegistry([{ id: 'client-error', name: 'client error', url: `http://127.0.0.1:${port}`, weight: 1 }]); registry.setStatus('client-error', 'HEALTHY');
+    const circuit = new CircuitBreaker(1, 500); const proxy = createServer((req, res) => new ProxyEngine(registry, new RoundRobinStrategy(), circuit, new MetricsCollector(), new Logger('error'), { timeoutMs: 1000, maxRequestBytes: 1000, trustedProxies: [] }).handle(req, res));
+    const frontPort = await listen(proxy); const response = await fetch(`http://127.0.0.1:${frontPort}/missing`);
+    expect(response.status).toBe(404); expect(circuit.state('client-error')).toBe('CLOSED');
+    expect(registry.get('client-error')).toMatchObject({ activeConnections: 0, failedRequests: 0 });
+  });
+
+  it('uses forwarded client identity only from an explicitly trusted peer', async () => {
+    const backend = createServer((req, res) => res.end(req.headers['x-forwarded-for'] ?? 'missing'));
+    const port = await listen(backend); const registry = new BackendRegistry([{ id: 'trusted', name: 'trusted', url: `http://127.0.0.1:${port}`, weight: 1 }]); registry.setStatus('trusted', 'HEALTHY');
+    const proxy = createServer((req, res) => new ProxyEngine(registry, new RoundRobinStrategy(), new CircuitBreaker(5, 500), new MetricsCollector(), new Logger('error'), { timeoutMs: 1000, maxRequestBytes: 1000, trustedProxies: ['127.0.0.1'] }).handle(req, res));
+    const frontPort = await listen(proxy); const response = await fetch(`http://127.0.0.1:${frontPort}/`, { headers: { 'x-forwarded-for': '198.51.100.24, 203.0.113.8' } });
+    expect(await response.text()).toBe('198.51.100.24, 203.0.113.8, 127.0.0.1');
+  });
+
+  it('releases a half-open probe when the client disconnects', async () => {
+    const backend = createServer((_req, res) => { setTimeout(() => res.end('recovered'), 500); });
+    const backendPort = await listen(backend); const registry = new BackendRegistry([{ id: 'probe', name: 'probe', url: `http://127.0.0.1:${backendPort}`, weight: 1 }]); registry.setStatus('probe', 'HEALTHY');
+    let now = 0; const circuit = new CircuitBreaker(1, 10, () => now); circuit.recordFailure('probe'); now = 11;
+    const proxy = createServer((req, res) => new ProxyEngine(registry, new RoundRobinStrategy(), circuit, new MetricsCollector(), new Logger('error'), { timeoutMs: 1000, maxRequestBytes: 1000, trustedProxies: [] }).handle(req, res));
+    const frontPort = await listen(proxy);
+    const client = httpRequest({ host: '127.0.0.1', port: frontPort, path: '/slow' }, (response) => response.resume());
+    client.on('error', () => undefined); client.end();
+    for (let i = 0; i < 50 && circuit.state('probe') !== 'HALF_OPEN'; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+    expect(circuit.state('probe')).toBe('HALF_OPEN');
+    client.destroy(); await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(registry.get('probe')?.activeConnections).toBe(0);
+    expect(circuit.state('probe')).toBe('HALF_OPEN');
+    expect(circuit.isAvailable('probe')).toBe(true);
+    const retry = await fetch(`http://127.0.0.1:${frontPort}/recovered`);
+    expect(retry.status).toBe(200); await retry.text();
+    expect(circuit.state('probe')).toBe('CLOSED');
+  });
 });

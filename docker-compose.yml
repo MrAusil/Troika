@@ -45,6 +45,7 @@ services:
       PORT: 8080
       BACKENDS: http://backend-1:3001,http://backend-2:3002,http://backend-3:3003
       CONFIG_PATH: config/troika.config.json
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     ports: ["8080:8080"]
     depends_on:
       backend-1: { condition: service_started }

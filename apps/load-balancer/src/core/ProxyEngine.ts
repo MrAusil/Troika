@@ -65,7 +65,7 @@ export class ProxyEngine {
       this.metrics.recordRequest(backend.id, duration, failed);
       if (countsForCircuit) {
         if (failed) this.circuit.recordFailure(backend.id); else this.circuit.recordSuccess(backend.id);
-      }
+      } else this.circuit.releaseProbe(backend.id);
       this.logger.info('proxy request completed', {
         requestId, backendId: backend.id, algorithm: this.strategy.name, method: req.method,
         path: safePath, status: res.statusCode, durationMs: duration, failureCategory: failed ? category : undefined
@@ -96,7 +96,7 @@ export class ProxyEngine {
       upstreamResponse.on('error', responseFailed);
       upstreamResponse.on('aborted', responseFailed);
       upstreamResponse.on('close', () => { if (!upstreamResponse.complete) responseFailed(); });
-      res.on('finish', () => finish(failed, failed ? 'upstream_5xx' : ''));
+      res.on('finish', () => finish(failed, failed ? 'upstream_5xx' : '', true));
     });
 
     const timeout = setTimeout(() => upstream.destroy(Object.assign(new Error('Upstream timeout'), { code: 'ETIMEDOUT' })), this.options.timeoutMs);

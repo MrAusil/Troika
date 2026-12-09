@@ -15,7 +15,7 @@ The listener defaults to `0.0.0.0:8080`.
 | `GET /metrics` | Prometheus text exposition, version 0.0.4 |
 | Any other origin-form path | Streaming reverse proxy, preserving method, path/query, request body and upstream response |
 
-No backend produces HTTP 503. Upstream timeout produces HTTP 504; connection errors produce HTTP 502; oversized request bodies produce HTTP 413. Proxy responses include `X-Request-Id` and `X-Troika-Backend` on upstream responses. Set a random `ADMIN_TOKEN` (at least 24 characters) to enable protected administrative routes. Telemetry and diagnostic endpoints remain unauthenticated; restrict them to a trusted network.
+When no backend is available, the proxy returns HTTP 503. Upstream timeout produces HTTP 504; connection errors produce HTTP 502; oversized request bodies produce HTTP 413. Proxy responses include `X-Request-Id` and `X-Troika-Backend` on upstream responses. Set a random `ADMIN_TOKEN` (at least 24 characters) to enable protected administrative routes. Telemetry and diagnostic endpoints remain unauthenticated; restrict them to a trusted network.
 
 The simulator exposes `/health`, `/api/info`, `/api/slow?ms=N`, `/api/data`, and `/api/failure?fail=true`. The monitor's health path is set with `health.path` in the config.
 

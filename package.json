@@ -1,0 +1,24 @@
+{
+  "name": "troika-load-balancer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A configurable, observable HTTP load balancer",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "tsx watch apps/load-balancer/src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/apps/load-balancer/src/index.js",
+    "start:backends": "tsx apps/backend-simulator/src/server.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "benchmark": "tsx scripts/benchmark.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "tsx": "4.19.4",
+    "typescript": "5.8.3",
+    "vitest": "5.1.2"
+  }
+}

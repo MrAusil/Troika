@@ -1,0 +1,59 @@
+services:
+  backend-1:
+    build: .
+    command: ["node", "dist/apps/backend-simulator/src/server.js"]
+    environment: { BACKEND_ID: backend-1, PORT: "3001" }
+    expose: ["3001"]
+    ports: ["3001:3001"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+  backend-2:
+    build: .
+    command: ["node", "dist/apps/backend-simulator/src/server.js"]
+    environment: { BACKEND_ID: backend-2, PORT: "3002" }
+    expose: ["3002"]
+    ports: ["3002:3002"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+  backend-3:
+    build: .
+    command: ["node", "dist/apps/backend-simulator/src/server.js"]
+    environment: { BACKEND_ID: backend-3, PORT: "3003" }
+    expose: ["3003"]
+    ports: ["3003:3003"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+  load-balancer:
+    build: .
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8080
+      BACKENDS: http://backend-1:3001,http://backend-2:3002,http://backend-3:3003
+      CONFIG_PATH: config/troika.config.json
+    ports: ["8080:8080"]
+    depends_on:
+      backend-1: { condition: service_started }
+      backend-2: { condition: service_started }
+      backend-3: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped

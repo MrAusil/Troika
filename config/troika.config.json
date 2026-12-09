@@ -1,0 +1,22 @@
+{
+  "port": 8080,
+  "host": "0.0.0.0",
+  "algorithm": "round-robin",
+  "health": {
+    "path": "/health",
+    "intervalMs": 3000,
+    "timeoutMs": 1000,
+    "failureThreshold": 2,
+    "successThreshold": 2,
+    "recoveryIntervalMs": 1500,
+    "expectedStatusCodes": [200]
+  },
+  "proxy": { "timeoutMs": 10000, "maxRequestBytes": 10485760 },
+  "circuitBreaker": { "failureThreshold": 5, "openDurationMs": 10000 },
+  "trustedProxies": [],
+  "backends": [
+    { "id": "backend-1", "name": "Backend 1", "url": "http://localhost:3001", "weight": 1 },
+    { "id": "backend-2", "name": "Backend 2", "url": "http://localhost:3002", "weight": 1 },
+    { "id": "backend-3", "name": "Backend 3", "url": "http://localhost:3003", "weight": 1 }
+  ]
+}

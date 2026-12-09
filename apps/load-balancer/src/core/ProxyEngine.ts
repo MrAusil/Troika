@@ -11,12 +11,14 @@ export interface ProxyOptions { timeoutMs: number; maxRequestBytes: number; trus
 export class ProxyEngine {
   constructor(
     private readonly registry: BackendRegistry,
-    private readonly strategy: LoadBalancingStrategy,
+    private strategy: LoadBalancingStrategy,
     private readonly circuit: CircuitBreaker,
     private readonly metrics: MetricsCollector,
     private readonly logger: Logger,
     private readonly options: ProxyOptions
   ) {}
+
+  setStrategy(strategy: LoadBalancingStrategy): void { this.strategy = strategy; }
 
   handle(req: IncomingMessage, res: ServerResponse): void {
     const started = Date.now(); const requestId = randomUUID();

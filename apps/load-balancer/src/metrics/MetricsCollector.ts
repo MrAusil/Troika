@@ -3,8 +3,17 @@ export class MetricsCollector {
   private requests = 0; private failures = 0; private readonly byBackend = new Map<string, number>();
   private readonly duration = new Map<string, { count: number; sum: number; buckets: number[] }>();
   private readonly started = Date.now();
+  private readonly recent = Array.from({ length: 10 }, () => ({ second: -1, count: 0 }));
+  snapshot(): { requests: number; failures: number; requestsPerSecond: number; uptimeSeconds: number } {
+    const uptimeSeconds = Math.max(0.001, (Date.now() - this.started) / 1000);
+    const second = Math.floor(Date.now() / 1000);
+    const recentCount = this.recent.reduce((sum, bucket) => sum + (second - bucket.second < 10 ? bucket.count : 0), 0);
+    return { requests: this.requests, failures: this.failures, requestsPerSecond: recentCount / 10, uptimeSeconds };
+  }
   recordRequest(backendId: string, durationMs: number, failed: boolean): void {
     this.requests++; if (failed) this.failures++;
+    const second = Math.floor(Date.now() / 1000); const bucket = this.recent[second % this.recent.length]!;
+    if (bucket.second !== second) { bucket.second = second; bucket.count = 0; } bucket.count++;
     this.byBackend.set(backendId, (this.byBackend.get(backendId) ?? 0) + 1);
     let h = this.duration.get(backendId); if (!h) { h = { count: 0, sum: 0, buckets: buckets.map(() => 0) }; this.duration.set(backendId, h); }
     const seconds = durationMs / 1000; h.count++; h.sum += seconds;

@@ -2,7 +2,7 @@
 
 TROIKA is a custom HTTP load balancer prototype built with Node.js and TypeScript. It streams requests to configured HTTP backends, applies five routing algorithms, monitors health, opens per-backend circuit breakers, and exposes Prometheus-compatible metrics and live SSE telemetry.
 
-The repository contains the load-balancer engine, three-backend simulator, authenticated runtime controls, and an HTTP benchmark client. It does **not** include a React dashboard, Prometheus/Grafana servers, persistent benchmark history, or production deployment configuration.
+The repository contains the load-balancer engine, three-backend simulator, a read-only browser dashboard, authenticated runtime controls, and an HTTP benchmark client. It does **not** include Prometheus/Grafana servers, persistent benchmark history, or production deployment configuration.
 
 ## Verified capabilities
 
@@ -58,6 +58,8 @@ Use `Ctrl+C` in each terminal to stop the service. `BACKENDS` creates IDs `backe
 
 ## API
 
+Start the read-only browser dashboard with `npm.cmd run dashboard` and open `http://127.0.0.1:4173`. Its default load-balancer URL is `http://127.0.0.1:8080`; set `$env:TROIKA_API` first when the balancer uses another address. The dashboard shows live backend health, request counts, routing strategy, and telemetry.
+
 Base URL in the local workflow: `http://127.0.0.1:8080`.
 
 | Endpoint | Authentication | Purpose |
@@ -109,7 +111,7 @@ The Docker CLI and Compose file are present. In the audit environment the Docker
 
 Edit `config/troika.config.json` or use `PORT`, `HOST`, `ALGORITHM`, `LOG_LEVEL`, `CONFIG_PATH`, and comma-separated `BACKENDS` environment overrides. `ADMIN_TOKEN` enables admin routes only when it is at least 24 characters. Backend targets must be configured HTTP origins; the application does not terminate TLS.
 
-The current project has no browser UI, Prometheus server, Grafana dashboards, persistence, authentication identities/roles, or Playwright tests. Counters and event history are process-local. Do not describe it as production-ready.
+The browser dashboard is a read-only operational view. The project has no Prometheus server, Grafana dashboards, persistence, authentication identities/roles, or Playwright tests. Counters and event history are process-local. Do not describe it as production-ready.
 
 ## Project documentation
 

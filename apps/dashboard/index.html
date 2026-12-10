@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1018" />
+    <title>TROIKA · Operations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="TROIKA dashboard home">
+          <span class="brand-mark"><i></i><i></i><i></i></span>
+          <span>TROIKA<span class="brand-sub">TRAFFIC SYSTEMS</span></span>
+        </a>
+        <div class="nav-label">WORKSPACE</div>
+        <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span> Overview</a>
+        <a class="nav-item" href="#backends"><span class="nav-icon">▦</span> Backends <span class="nav-count" id="nav-count">—</span></a>
+        <a class="nav-item" href="#traffic"><span class="nav-icon">⌁</span> Traffic</a>
+        <div class="sidebar-bottom">
+          <div class="mini-card"><span class="mini-pulse"></span><div><strong>Data plane</strong><small>Local instance</small></div><span class="mini-state" id="sidebar-state">LIVE</span></div>
+          <div class="sidebar-foot">TROIKA <span>·</span> DEV ENVIRONMENT</div>
+        </div>
+      </aside>
+
+      <main class="main" id="overview">
+        <header class="topbar">
+          <div class="crumb">Infrastructure <span>/</span> <strong>Load balancer</strong></div>
+          <div class="top-actions"><span class="last-update">UPDATED <b id="updated-at">—</b></span><button class="icon-button" id="refresh" aria-label="Refresh data" title="Refresh">↻</button><span class="avatar">T</span></div>
+        </header>
+
+        <section class="page-heading">
+          <div><div class="eyebrow"><span class="eyebrow-line"></span> SYSTEM OVERVIEW</div><h1>Load balancer</h1><p class="subtitle">A live view of traffic, backend health, and routing performance.</p></div>
+          <div class="live-pill" id="connection-pill"><span></span><b id="connection-text">CONNECTING</b></div>
+        </section>
+
+        <section class="metrics-grid" aria-label="Traffic summary">
+          <article class="metric-card"><div class="metric-top"><span>Total requests</span><span class="metric-icon purple">↗</span></div><div class="metric-value" id="total-requests">—</div><div class="metric-note"><span class="note-dot purple-dot"></span>Since this process started</div><div class="sparkline purple-line"><svg viewBox="0 0 240 48" preserveAspectRatio="none"><path d="M0 37 C18 36 18 22 34 27 S58 34 72 20 S99 30 113 22 S136 26 151 14 S169 20 184 12 S209 19 224 6 S234 9 240 2" /></svg></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Requests / sec</span><span class="metric-icon cyan">⌁</span></div><div class="metric-value" id="request-rate">—<small> req/s</small></div><div class="metric-note"><span class="note-dot cyan-dot"></span>Rolling 10 second average</div><div class="sparkline cyan-line"><svg viewBox="0 0 240 48" preserveAspectRatio="none"><path d="M0 35 C15 36 19 31 33 34 S52 18 68 28 S83 38 98 24 S117 32 131 19 S148 26 163 18 S179 23 194 9 S211 20 225 12 S234 14 240 4" /></svg></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Healthy backends</span><span class="metric-icon green">✓</span></div><div class="metric-value" id="healthy-count">—<small> / —</small></div><div class="metric-note"><span class="note-dot green-dot"></span><span id="health-caption">Waiting for health checks</span></div><div class="health-track"><div id="health-fill"></div></div></article>
+          <article class="metric-card"><div class="metric-top"><span>Failed requests</span><span class="metric-icon amber">!</span></div><div class="metric-value" id="failed-requests">—</div><div class="metric-note"><span class="note-dot amber-dot"></span><span id="failure-caption">Across all backends</span></div><div class="failure-track"><div id="failure-fill"></div></div></article>
+        </section>
+
+        <section class="content-grid">
+          <article class="panel backend-panel" id="backends">
+            <div class="panel-heading"><div><div class="panel-title">Backend fleet</div><div class="panel-subtitle">Health and request distribution</div></div><span class="section-badge" id="fleet-badge">— NODES</span></div>
+            <div class="backend-list" id="backend-list"><div class="loading-row">Connecting to the balancer<span class="loading-dots">···</span></div></div>
+            <div class="panel-footer"><span><i class="legend-dot online"></i>Healthy</span><span><i class="legend-dot warning"></i>Degraded</span><span><i class="legend-dot offline"></i>Offline</span><span class="footer-link">Health checks are active <b>↗</b></span></div>
+          </article>
+
+          <article class="panel routing-panel" id="traffic">
+            <div class="panel-heading"><div><div class="panel-title">Routing strategy</div><div class="panel-subtitle">Current request distribution</div></div><span class="route-icon">⤳</span></div>
+            <div class="algorithm-card"><div class="algorithm-glyph">⇄</div><div><span class="algorithm-label">ACTIVE ALGORITHM</span><strong id="algorithm-name">—</strong></div><span class="algorithm-live"><i></i> ACTIVE</span></div>
+            <div class="distribution-heading"><span>Requests by backend</span><span id="request-total-small">— total</span></div>
+            <div class="distribution-list" id="distribution-list"><div class="loading-row">Waiting for traffic<span class="loading-dots">···</span></div></div>
+            <a class="metrics-link" href="/metrics" target="_blank" rel="noreferrer"><span class="metrics-link-icon">▤</span><span><strong>Prometheus metrics</strong><small>View the raw metrics exposition</small></span><b>↗</b></a>
+          </article>
+        </section>
+
+        <footer class="page-footer"><span><i class="footer-live-dot"></i> LIVE TELEMETRY <span class="footer-divider">/</span> SSE STREAM</span><span>Local prototype <span class="footer-divider">·</span> <span id="uptime">Uptime —</span></span></footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/apps/load-balancer/src/index.js",
     "start:backends": "tsx apps/backend-simulator/src/server.ts",
+    "dashboard": "node apps/dashboard/server.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "benchmark": "tsx scripts/benchmark.ts"
